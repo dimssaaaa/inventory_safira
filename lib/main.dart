@@ -1,10 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'services/auth_service.dart';
 import 'screens/auth/login_screen.dart';
+import 'admin/screens/admin_main_screen.dart';
+import 'screens/cashier_main_screen.dart';
 
-void main() {
+import 'package:intl/date_symbol_data_local.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id', null);
   GoogleFonts.config.allowRuntimeFetching = false;
-  runApp(const MyApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AuthService()..init(),
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -13,15 +26,15 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Cashier Dashboard',
+      title: 'StokKu - Inventory & Kasir',
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0F6E31),
-          primary: const Color(0xFF0F6E31),
-          background: const Color(0xFFF8FBF5),
+          seedColor: const Color(0xFF1565C0),
+          primary: const Color(0xFF1565C0),
+          background: const Color(0xFFF8F9FE),
         ),
-        scaffoldBackgroundColor: const Color(0xFFF8FBF5),
+        scaffoldBackgroundColor: const Color(0xFFF8F9FE),
         textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme)
             .copyWith(
               displayLarge: GoogleFonts.inter(
@@ -58,7 +71,18 @@ class MyApp extends StatelessWidget {
               ),
             ),
       ),
-      home: const LoginScreen(),
+      home: Consumer<AuthService>(
+        builder: (context, auth, _) {
+          if (auth.isLoggedIn && auth.currentUser != null) {
+            if (auth.currentUser!.isAdmin) {
+              return const AdminMainScreen();
+            } else {
+              return const CashierMainScreen();
+            }
+          }
+          return const LoginScreen();
+        },
+      ),
       debugShowCheckedModeBanner: false,
     );
   }

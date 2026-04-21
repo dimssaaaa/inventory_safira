@@ -11,7 +11,9 @@ import 'ecommerce_kategori_tab.dart';
 import 'ecommerce_produk_tab.dart';
 import 'ecommerce_pesanan_tab.dart';
 import 'transaksi_tab.dart';
-
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
+import 'auth/login_screen.dart';
 class CashierMainScreen extends StatefulWidget {
   const CashierMainScreen({super.key});
 
@@ -123,12 +125,81 @@ class _CashierMainScreenState extends State<CashierMainScreen> {
       centerTitle: false,
       actions: [
         Padding(
-          padding: const EdgeInsets.only(right: 20.0),
-          child: CircleAvatar(
-            backgroundColor: Colors.teal[800],
-            radius: 16,
-            backgroundImage: const NetworkImage(
-                'https://ui-avatars.com/api/?name=Julian&background=0D8ABC&color=fff'),
+          padding: const EdgeInsets.only(right: 12.0),
+          child: Consumer<AuthService>(
+            builder: (context, auth, _) {
+              final userName = auth.currentUser?.name ?? 'Julian';
+              return PopupMenuButton<String>(
+                onSelected: (value) async {
+                  if (value == 'logout') {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Logout'),
+                        content: const Text('Yakin ingin keluar dari aplikasi?'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Ya, Keluar', style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true && context.mounted) {
+                      await auth.logout();
+                      if (context.mounted) {
+                        Navigator.pushAndRemoveUntil(
+                          context,
+                          MaterialPageRoute(builder: (_) => const LoginScreen()),
+                          (_) => false,
+                        );
+                      }
+                    }
+                  } else if (value == 'profile') {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Profil Kasir'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Nama: ${auth.currentUser?.name ?? '-'}'),
+                            const SizedBox(height: 8),
+                            Text('Email: ${auth.currentUser?.email ?? '-'}'),
+                            const SizedBox(height: 8),
+                            Text('Role: ${auth.currentUser?.roleDisplayName ?? 'Kasir'}'),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+                        ],
+                      ),
+                    );
+                  }
+                },
+                offset: const Offset(0, 40),
+                child: CircleAvatar(
+                  backgroundColor: Colors.teal[800],
+                  radius: 16,
+                  backgroundImage: NetworkImage(
+                    'https://ui-avatars.com/api/?name=${Uri.encodeComponent(userName)}&background=0D8ABC&color=fff',
+                  ),
+                ),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'profile',
+                    child: Row(children: [Icon(Icons.person_outline, size: 20), SizedBox(width: 8), Text('Profil Saya')]),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'logout',
+                    child: Row(children: [Icon(Icons.logout, size: 20, color: Colors.red), SizedBox(width: 8), Text('Keluar', style: TextStyle(color: Colors.red))]),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ],

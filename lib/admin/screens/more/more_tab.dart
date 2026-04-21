@@ -5,7 +5,7 @@ import 'package:inventoryy/admin/screens/prouction/production_screen.dart';
 import 'package:inventoryy/admin/screens/purchase/purchase_screen.dart';
 import 'package:inventoryy/admin/screens/supplier/supplier_list_screen.dart';
 import 'package:inventoryy/admin/screens/setting/setting_screen.dart';
-import 'package:inventoryy/admin/screens/transaction/transaction_summary_screen';
+import 'package:inventoryy/admin/screens/transaction/transaction_summary_screen.dart';
 
 class MoreTab extends StatelessWidget {
   const MoreTab({super.key});
@@ -125,7 +125,7 @@ class MoreTab extends StatelessWidget {
         'iconColor': const Color(0xFF4A4A4A),
         'route': () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => EmployeeManagementScreen()),
+          MaterialPageRoute(builder: (context) => const EmployeeListScreen()),
         ),
       },
       {
@@ -158,7 +158,7 @@ class MoreTab extends StatelessWidget {
         'iconColor': const Color(0xFF4A4A4A),
         'route': () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => ProductionCenterScreen()),
+          MaterialPageRoute(builder: (_) => const ProductionScreen()),
         ),
       },
       {
@@ -191,7 +191,7 @@ class MoreTab extends StatelessWidget {
         'iconColor': const Color(0xFF4A4A4A),
         'route': () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const SettingsScreen()),
+          MaterialPageRoute(builder: (_) => const SettingScreen()),
         ),
       },
     ];

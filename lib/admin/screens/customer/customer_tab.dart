@@ -1,515 +1,292 @@
 import 'package:flutter/material.dart';
+import '../../../services/data_service.dart';
+import '../../../models/customer.dart';
 
-class CustomerTab extends StatelessWidget {
+class CustomerTab extends StatefulWidget {
   const CustomerTab({super.key});
+
+  @override
+  State<CustomerTab> createState() => _CustomerTabState();
+}
+
+class _CustomerTabState extends State<CustomerTab> {
+  bool _isLoading = true;
+  List<Customer> _customers = [];
+  List<Customer> _filtered = [];
+  String _search = '';
+  String _selectedType = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    try {
+      final customers = await DataService.getCustomers();
+      if (mounted) {
+        setState(() {
+          _customers = customers;
+          _applyFilter();
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _applyFilter() {
+    _filtered = _customers.where((c) {
+      final matchSearch = _search.isEmpty ||
+          c.name.toLowerCase().contains(_search.toLowerCase()) ||
+          (c.phone ?? '').contains(_search);
+      final matchType = _selectedType == 'all' || c.type == _selectedType;
+      return matchSearch && matchType;
+    }).toList();
+  }
+
+  void _showAddEditDialog({Customer? customer}) {
+    final nameCtrl = TextEditingController(text: customer?.name ?? '');
+    final phoneCtrl = TextEditingController(text: customer?.phone ?? '');
+    final addressCtrl = TextEditingController(text: customer?.address ?? '');
+    String type = customer?.type ?? 'customer';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
+                ),
+                const SizedBox(height: 20),
+                Text(customer == null ? 'Tambah Pelanggan' : 'Edit Pelanggan',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 20),
+                _buildField('Nama', nameCtrl),
+                const SizedBox(height: 12),
+                _buildField('Telepon', phoneCtrl, type: TextInputType.phone),
+                const SizedBox(height: 12),
+                _buildField('Alamat', addressCtrl, maxLines: 2),
+                const SizedBox(height: 12),
+                Text('Tipe', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey[700])),
+                const SizedBox(height: 8),
+                Row(
+                  children: ['customer', 'pasar', 'shopee'].map((t) {
+                    final selected = type == t;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(t[0].toUpperCase() + t.substring(1)),
+                        selected: selected,
+                        onSelected: (_) => setModalState(() => type = t),
+                        selectedColor: Colors.blue[100],
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final data = {
+                        'name': nameCtrl.text,
+                        'phone': phoneCtrl.text,
+                        'address': addressCtrl.text,
+                        'type': type,
+                      };
+                      final res = customer == null
+                          ? await DataService.createCustomer(data)
+                          : await DataService.updateCustomer(customer.id, data);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (res.success) _loadData();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(res.success ? 'Berhasil disimpan' : res.message)),
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue[700],
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text('Simpan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildField(String label, TextEditingController ctrl, {TextInputType? type, int maxLines = 1}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey[700])),
+        const SizedBox(height: 6),
+        TextField(
+          controller: ctrl,
+          keyboardType: type,
+          maxLines: maxLines,
+          decoration: InputDecoration(
+            filled: true, fillColor: Colors.grey[100],
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FE),
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  _buildTitle(),
-                  const SizedBox(height: 16),
-                  _buildSearchBar(),
-                  const SizedBox(height: 24),
-                  _buildStatCards(),
-                  const SizedBox(height: 16),
-                  _buildQuickAccess(),
-                  const SizedBox(height: 24),
-                  _buildCustomerList(),
-                  const SizedBox(height: 80), // Padding
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {},
+        onPressed: () => _showAddEditDialog(),
         backgroundColor: Colors.blue[700],
         child: const Icon(Icons.add, color: Colors.white),
       ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 16,
-                backgroundColor: Colors.blue,
-                child: Icon(Icons.person, color: Colors.white, size: 16),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Indigo Ledger',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue[800],
-                ),
-              ),
-            ],
-          ),
-          Stack(
-            children: [
-              const Icon(Icons.notifications_none, color: Colors.blue),
-              Positioned(
-                right: 2,
-                top: 2,
-                child: Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTitle() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'DATABASE MANAJEMEN',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: Colors.blue[700],
-            letterSpacing: 1.0,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Daftar Pelanggan',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            color: Colors.black87,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Kelola interaksi bisnis Anda dengan akses instan ke \nprofil, kontak, dan riwayat transaksi pelanggan.',
-          style: TextStyle(fontSize: 12, color: Colors.grey[600], height: 1.4),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSearchBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: 'Cari Nama atau Kontak...',
-          hintStyle: TextStyle(color: Colors.grey[500], fontSize: 13),
-          prefixIcon: Icon(Icons.search, color: Colors.grey[500], size: 20),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatCards() {
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'TOTAL PELANGGAN',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[600],
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text(
-                    '1,284',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '+12% Bulan Ini',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue[600],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'PELANGGAN AKTIF',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[600],
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text(
-                    '892',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '70%',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.orange[800],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickAccess() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.blue[600],
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'AKSES CEPAT',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: Colors.blue[200],
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Tambah Pelanggan Baru',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {},
-              icon: Icon(
-                Icons.person_add_outlined,
-                color: Colors.blue[600],
-                size: 18,
-              ),
-              label: Text(
-                'Tambah Pelanggan',
-                style: TextStyle(
-                  color: Colors.blue[600],
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCustomerList() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: SafeArea(
+        child: Column(
           children: [
-            Text(
-              'DETAIL PELANGGAN',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey[700],
-                letterSpacing: 0.5,
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('PELANGGAN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey[500], letterSpacing: 1.0)),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Daftar Pelanggan', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.blue[800])),
+                      Text('${_filtered.length}', style: TextStyle(fontSize: 14, color: Colors.grey[500])),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    onChanged: (v) => setState(() { _search = v; _applyFilter(); }),
+                    decoration: InputDecoration(
+                      hintText: 'Cari nama atau telepon...',
+                      hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
+                      prefixIcon: Icon(Icons.search, color: Colors.grey[400]),
+                      filled: true, fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _buildTypeChip('Semua', 'all'),
+                        _buildTypeChip('Customer', 'customer'),
+                        _buildTypeChip('Pasar', 'pasar'),
+                        _buildTypeChip('Shopee', 'shopee'),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            Row(
-              children: [
-                Icon(Icons.filter_list, size: 14, color: Colors.blue[700]),
-                const SizedBox(width: 4),
-                Text(
-                  'Urutkan',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue[700],
-                  ),
-                ),
-              ],
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                      onRefresh: _loadData,
+                      child: _filtered.isEmpty
+                          ? const Center(child: Text('Tidak ada pelanggan'))
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 80),
+                              itemCount: _filtered.length,
+                              itemBuilder: (ctx, i) => _buildCustomerCard(_filtered[i]),
+                            ),
+                    ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        _buildCustomerItem(
-          initials: 'AS',
-          name: 'Aditya Saputra',
-          phone: '+62 812-3456-7890',
-          email: 'aditya.s@example.com',
-          totalTransaction: 'Rp 12.450.000',
-          bgColor: Colors.blue[100]!,
-          textColor: Colors.blue[800]!,
-        ),
-        _buildCustomerItem(
-          initials: 'BL',
-          name: 'Budi Laksana',
-          phone: '+62 856-9876-5432',
-          email: 'budi.l@example.com',
-          totalTransaction: 'Rp 4.120.000',
-          bgColor: Colors.indigo[100]!,
-          textColor: Colors.indigo[800]!,
-        ),
-        _buildCustomerItem(
-          initials: 'CW',
-          name: 'Citra Wahyuni',
-          phone: '+62 811-2233-4455',
-          email: 'citra.w@example.id',
-          totalTransaction: 'Rp 28.900.500',
-          bgColor: Colors.orange[100]!,
-          textColor: Colors.orange[800]!,
-        ),
-        const SizedBox(height: 24),
-        Center(
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.people_outline, color: Colors.grey[400]),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Menampilkan 3 dari 1,284 pelanggan',
-                style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Lihat Semua Data',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue[700],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildCustomerItem({
-    required String initials,
-    required String name,
-    required String phone,
-    required String email,
-    required String totalTransaction,
-    required Color bgColor,
-    required Color textColor,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+  Widget _buildTypeChip(String label, String value) {
+    final selected = _selectedType == value;
+    return GestureDetector(
+      onTap: () => setState(() { _selectedType = value; _applyFilter(); }),
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? Colors.blue[700] : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? Colors.blue[700]! : Colors.grey[300]!),
+        ),
+        child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? Colors.white : Colors.grey[700])),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(10),
+    );
+  }
+
+  Widget _buildCustomerCard(Customer c) {
+    final typeColor = c.type == 'pasar' ? Colors.orange : (c.type == 'shopee' ? Colors.deepOrange : Colors.blue);
+    return GestureDetector(
+      onTap: () => _showAddEditDialog(customer: c),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: typeColor.withOpacity(0.1),
+              child: Text(c.name[0].toUpperCase(), style: TextStyle(fontWeight: FontWeight.bold, color: typeColor)),
             ),
-            child: Center(
-              child: Text(
-                initials,
-                style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  if (c.phone != null && c.phone!.isNotEmpty)
+                    Text(c.phone!, style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                  if (c.address != null && c.address!.isNotEmpty)
+                    Text(c.address!, style: TextStyle(fontSize: 11, color: Colors.grey[400]), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(Icons.phone, size: 10, color: Colors.grey[500]),
-                    const SizedBox(width: 4),
-                    Text(
-                      phone,
-                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.email_outlined,
-                      size: 10,
-                      color: Colors.grey[500],
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      email,
-                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'TOTAL TRANSAKSI',
-                  style: TextStyle(
-                    fontSize: 8,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey[400],
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                Text(
-                  totalTransaction,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue[700],
-                  ),
-                ),
-              ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: typeColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+              child: Text(c.type, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: typeColor)),
             ),
-          ),
-          Icon(Icons.chevron_right, color: Colors.grey[400], size: 20),
-        ],
+          ],
+        ),
       ),
     );
   }

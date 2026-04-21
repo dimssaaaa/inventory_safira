@@ -1,45 +1,43 @@
 import 'package:flutter/material.dart';
+import '../services/data_service.dart';
+import '../models/unit_model.dart';
 
-class EcommerceUnitTab extends StatelessWidget {
+class EcommerceUnitTab extends StatefulWidget {
   const EcommerceUnitTab({super.key});
+  @override
+  State<EcommerceUnitTab> createState() => _EcommerceUnitTabState();
+}
+
+class _EcommerceUnitTabState extends State<EcommerceUnitTab> {
+  bool _isLoading = true;
+  List<UnitModel> _units = [];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() => _isLoading = true);
+    try {
+      final data = await DataService.getUnits();
+      if (mounted) setState(() { _units = data; _isLoading = false; });
+    } catch (_) { if (mounted) setState(() => _isLoading = false); }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Unit', style: TextStyle(color: Colors.black87, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1)),
-          const SizedBox(height: 8),
-          const Text('Konfigurasi satuan unit untuk manajemen inventaris.', style: TextStyle(color: Colors.black54, fontSize: 13)),
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEBEBEB),
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: const TextField(
-              decoration: InputDecoration(
-                icon: Icon(Icons.search, color: Colors.black45),
-                hintText: 'Cari satuan unit (Kg, Pcs, Liter)...',
-                hintStyle: TextStyle(color: Colors.black38, fontSize: 13),
-                border: InputBorder.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 48),
-          Center(
-            child: Column(
-              children: [
-                Icon(Icons.straighten_outlined, size: 80, color: Colors.grey[300]),
-                const SizedBox(height: 16),
-                Text('Belum ada data unit yang ditambahkan.', style: TextStyle(color: Colors.grey[500], fontSize: 13)),
-              ],
-            ),
-          ),
-        ],
+    return _isLoading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
+      onRefresh: _load,
+      child: _units.isEmpty ? const Center(child: Text('Belum ada unit')) : ListView.builder(
+        padding: const EdgeInsets.all(16), itemCount: _units.length,
+        itemBuilder: (_, i) => Container(margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(8)),
+              child: Icon(Icons.straighten, color: Colors.blue[400], size: 18)),
+            const SizedBox(width: 12),
+            Text(_units[i].name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          ]),
+        ),
       ),
     );
   }

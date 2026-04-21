@@ -1,45 +1,46 @@
 import 'package:flutter/material.dart';
+import '../services/data_service.dart';
+import '../models/category.dart';
 
-class EcommerceKategoriTab extends StatelessWidget {
+class EcommerceKategoriTab extends StatefulWidget {
   const EcommerceKategoriTab({super.key});
+  @override
+  State<EcommerceKategoriTab> createState() => _EcommerceKategoriTabState();
+}
+
+class _EcommerceKategoriTabState extends State<EcommerceKategoriTab> {
+  bool _isLoading = true;
+  List<Category> _categories = [];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() => _isLoading = true);
+    try {
+      final data = await DataService.getCategories();
+      if (mounted) setState(() { _categories = data; _isLoading = false; });
+    } catch (_) { if (mounted) setState(() => _isLoading = false); }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Kategori', style: TextStyle(color: Colors.black87, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1)),
-          const SizedBox(height: 8),
-          const Text('Kelola kategori dan subkategori.', style: TextStyle(color: Colors.black54, fontSize: 13)),
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEBEBEB),
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: const TextField(
-              decoration: InputDecoration(
-                icon: Icon(Icons.search, color: Colors.black45),
-                hintText: 'Cari kategori...',
-                hintStyle: TextStyle(color: Colors.black38, fontSize: 13),
-                border: InputBorder.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 48),
-          Center(
-            child: Column(
-              children: [
-                Icon(Icons.category_outlined, size: 80, color: Colors.grey[300]),
-                const SizedBox(height: 16),
-                Text('Belum ada data kategori yang ditambahkan.', style: TextStyle(color: Colors.grey[500], fontSize: 13)),
-              ],
-            ),
-          ),
-        ],
+    return _isLoading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
+      onRefresh: _load,
+      child: _categories.isEmpty ? const Center(child: Text('Belum ada kategori')) : ListView.builder(
+        padding: const EdgeInsets.all(16), itemCount: _categories.length,
+        itemBuilder: (_, i) => Container(margin: const EdgeInsets.only(bottom: 6), padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.purple[50], borderRadius: BorderRadius.circular(8)),
+              child: Icon(Icons.category, color: Colors.purple[400], size: 18)),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_categories[i].name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              if (_categories[i].description != null) Text(_categories[i].description!, style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+            ])),
+          ]),
+        ),
       ),
     );
   }
